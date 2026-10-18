@@ -23,6 +23,9 @@ import {
   clearAllSessionsLog,
   getDailySummaries,
   getCurrentStreak,
+  getWazifahStretchInfo,
+  setWazifahStretchTarget,
+  setWazifahStreakOffset,
   deleteWazifah,
 } from '../utils/storage';
 
@@ -111,13 +114,29 @@ function HomeComponent() {
   };
 
   const streakInfo = getCurrentStreak(selectedWazifah?.id, selectedWazifah?.title);
+  const stretchInfo = getWazifahStretchInfo(selectedWazifah?.id, selectedWazifah?.title, selectedWazifah?.stretchGoalDays || 40);
   const dailySummaries = getDailySummaries(30, selectedWazifah?.id, selectedWazifah?.title);
+
+  const handleUpdateStretchGoal = (newGoalDays: number) => {
+    if (selectedWazifah?.id) {
+      setWazifahStretchTarget(selectedWazifah.id, newGoalDays);
+      reloadData();
+    }
+  };
+
+  const handleUpdateStreakOffset = (newOffsetDays: number) => {
+    if (selectedWazifah?.id) {
+      setWazifahStreakOffset(selectedWazifah.id, newOffsetDays);
+      reloadData();
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans">
       {/* Header */}
       <Header
-        currentStreak={streakInfo.currentStreak}
+        currentStreak={stretchInfo.currentStreak}
+        stretchGoalDays={stretchInfo.stretchGoalDays}
         wazifahTitle={selectedWazifah?.title}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
@@ -139,6 +158,9 @@ function HomeComponent() {
               activeStepIndex={activeStepIndex}
               onSelectStep={idx => setActiveStepIndex(idx)}
               onOpenSelector={() => setIsSelectorOpen(true)}
+              stretchInfo={stretchInfo}
+              onUpdateStretchGoal={handleUpdateStretchGoal}
+              onUpdateStreakOffset={handleUpdateStreakOffset}
             />
 
             {/* Central Tasbeeh Counter */}
@@ -192,6 +214,8 @@ function HomeComponent() {
         dailySummaries={dailySummaries}
         streakInfo={streakInfo}
         sessions={sessions}
+        wazifahs={wazifahs}
+        selectedWazifah={selectedWazifah || undefined}
       />
 
       <SettingsModal

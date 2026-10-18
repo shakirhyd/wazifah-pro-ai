@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { DailySummary, WazifahSession } from '../types/wazifah';
-import { BarChart3, X, Flame, Trophy, Calendar, Clock, Award } from 'lucide-react';
+import { DailySummary, WazifahSession, Wazifah } from '../types/wazifah';
+import { BarChart3, X, Flame, Trophy, Calendar, Clock, Award, Target, CheckCircle2 } from 'lucide-react';
+import { getWazifahStretchInfo } from '../utils/storage';
 import {
   ResponsiveContainer,
   BarChart,
@@ -17,6 +18,8 @@ interface AnalyticsModalProps {
   dailySummaries: DailySummary[];
   streakInfo: { currentStreak: number; longestStreak: number };
   sessions: WazifahSession[];
+  wazifahs?: Wazifah[];
+  selectedWazifah?: Wazifah;
 }
 
 export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({
@@ -25,6 +28,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({
   dailySummaries,
   streakInfo,
   sessions,
+  wazifahs = [],
+  selectedWazifah,
 }) => {
   const [rangeDays, setRangeDays] = useState<7 | 14 | 30>(7);
 
@@ -154,6 +159,100 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* Wazifah Stretch Progress (40-Day Stretch Tracker) */}
+          {(() => {
+            const routinesToTrack = wazifahs.length > 0
+              ? wazifahs.filter(w => !w.id.startsWith('single_wazifah_'))
+              : Array.from(new Set(sessions.map(s => s.wazifahTitle))).map(title => ({ id: title, title, stretchGoalDays: 40 }));
+
+            if (routinesToTrack.length === 0) return null;
+
+            return (
+              <div className="bg-slate-950/50 p-4 rounded-xl border border-slate-800/80 space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-bold text-slate-200">
+                    <Target className="w-4 h-4 text-amber-400" />
+                    <span>Wazifah Stretch Progress (40-Day Goals)</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400">Tracked independently</span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {routinesToTrack.map(w => {
+                    const stretch = getWazifahStretchInfo(w.id, w.title, w.stretchGoalDays || 40);
+                    const isSelected = selectedWazifah && (selectedWazifah.id === w.id || selectedWazifah.title === w.title);
+
+                    return (
+                      <div
+                        key={w.id}
+                        className={`p-3 rounded-lg border space-y-1.5 ${
+                          isSelected
+                            ? 'bg-amber-500/10 border-amber-500/40'
+                            : 'bg-slate-900 border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-slate-100">{w.title}</span>
+                            {isSelected && (
+                              <span className="text-[9px] bg-amber-500 text-slate-950 font-bold px-1.5 py-0.2 rounded">
+                                ACTIVE
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-amber-300">
+                              Day {stretch.currentStreak} / {stretch.stretchGoalDays}
+                            </span>
+                            {stretch.isCompleted ? (
+                              <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                <span>
+                                  {stretch.currentStreak > stretch.stretchGoalDays
+                                    ? `Goal Reached (+${stretch.currentStreak - stretch.stretchGoalDays} Buffer Days)`
+                                    : 'Goal Reached!'}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">
+                                {stretch.stretchGoalDays - stretch.currentStreak}d left
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              stretch.isCompleted
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-300'
+                                : 'bg-gradient-to-r from-amber-500 to-emerald-400'
+                            }`}
+                            style={{ width: `${Math.min(100, (stretch.currentStreak / stretch.stretchGoalDays) * 100)}%` }}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-slate-400">
+                          <span>
+                            {stretch.firstActiveDate
+                              ? `Started: ${stretch.firstActiveDate}`
+                              : stretch.currentStreak > 0
+                              ? `Recorded Stretch (${stretch.currentStreak}d)`
+                              : 'Starting today'}
+                          </span>
+                          <span>
+                            {stretch.totalDaysActive} Total Active Days • Best Streak: {stretch.longestStreak}d
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Top Practiced Wazifahs */}
           {topWazifahs.length > 0 && (

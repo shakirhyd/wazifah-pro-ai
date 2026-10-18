@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 
 interface HeaderProps {
   currentStreak: number;
+  stretchGoalDays?: number;
   wazifahTitle?: string;
   settings: UserSettings;
   onUpdateSettings: (newSettings: UserSettings) => void;
@@ -18,11 +19,13 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   currentStreak,
+  stretchGoalDays = 40,
   wazifahTitle,
   settings,
   onUpdateSettings,
   onOpenSelector,
   onOpenBuilder,
+  onOpenAnalytics,
   onOpenSettings,
   onOpenAuth,
 }) => {
@@ -49,14 +52,24 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-1 sm:gap-1.5">
-          {/* Streak Badge */}
-          <div
-            title={wazifahTitle ? `Daily Streak for ${wazifahTitle}: ${currentStreak} days` : `Daily Streak: ${currentStreak} days`}
-            className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-300 px-2 py-1 rounded-full text-xs font-semibold"
+          {/* Streak & Stretch Badge */}
+          <button
+            onClick={onOpenAnalytics}
+            title={
+              wazifahTitle
+                ? `${wazifahTitle}: ${currentStreak} days streak (${currentStreak}/${stretchGoalDays} days stretch). Click to open Stretch & Reports.`
+                : `Daily Streak: ${currentStreak} days. Click to open Reports.`
+            }
+            className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all active:scale-95"
           >
             <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400/20 animate-pulse" />
-            <span>{currentStreak}d</span>
-          </div>
+            <span>
+              {currentStreak}d
+              {stretchGoalDays ? (
+                <span className="text-[10px] text-amber-400/70 ml-0.5 font-normal">/{stretchGoalDays}</span>
+              ) : null}
+            </span>
+          </button>
 
           {/* Quick Builder Button */}
           <button

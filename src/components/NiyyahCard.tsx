@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { Wazifah } from '../types/wazifah';
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Sparkles, BookMarked, Languages } from 'lucide-react';
+import { Wazifah, WazifahStretchInfo } from '../types/wazifah';
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Sparkles, BookMarked, Languages, Flame, Target, CheckCircle2 } from 'lucide-react';
 
 interface NiyyahCardProps {
   wazifah: Wazifah;
   activeStepIndex: number;
   onSelectStep: (index: number) => void;
   onOpenSelector: () => void;
+  stretchInfo?: WazifahStretchInfo;
+  onUpdateStretchGoal?: (goalDays: number) => void;
+  onUpdateStreakOffset?: (offsetDays: number) => void;
 }
 
 export const NiyyahCard: React.FC<NiyyahCardProps> = ({
@@ -14,9 +17,13 @@ export const NiyyahCard: React.FC<NiyyahCardProps> = ({
   activeStepIndex,
   onSelectStep,
   onOpenSelector,
+  stretchInfo,
+  onUpdateStretchGoal,
+  onUpdateStreakOffset,
 }) => {
   const [isGuidanceExpanded, setIsGuidanceExpanded] = useState(false);
   const [isDhikrTextExpanded, setIsDhikrTextExpanded] = useState(false);
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
 
   const steps = wazifah.steps && wazifah.steps.length > 0 ? wazifah.steps : [];
   const currentStep = steps[activeStepIndex] || steps[0] || {
@@ -35,6 +42,11 @@ export const NiyyahCard: React.FC<NiyyahCardProps> = ({
     const nextIndex = (activeStepIndex + 1) % steps.length;
     onSelectStep(nextIndex);
   };
+
+  const goalDays = stretchInfo?.stretchGoalDays || wazifah.stretchGoalDays || 40;
+  const currentStreak = stretchInfo?.currentStreak ?? 0;
+  const progressPercent = Math.min(100, Math.round((currentStreak / goalDays) * 100));
+  const isGoalAchieved = currentStreak >= goalDays;
 
   return (
     <div className="w-full bg-slate-800/60 backdrop-blur-sm border border-slate-700/60 rounded-2xl p-3 sm:p-4 shadow-xl transition-all">
@@ -62,6 +74,152 @@ export const NiyyahCard: React.FC<NiyyahCardProps> = ({
           Change Routine
         </button>
       </div>
+
+      {/* Routine-Specific Stretch Tracker Bar */}
+      {stretchInfo && (
+        <div className="mt-2.5 p-2.5 bg-slate-900/80 border border-amber-500/20 rounded-xl space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="flex items-center justify-center w-5 h-5 rounded-full bg-amber-500/20 text-amber-400">
+                <Flame className="w-3.5 h-3.5 fill-amber-400/30" />
+              </span>
+              <span className="font-bold text-slate-200">
+                {currentStreak === 0 ? (
+                  <>
+                    <span className="text-emerald-400 font-bold">New Routine</span>{' '}
+                    <span className="text-slate-400 font-normal">• Ready for Day 1 of {goalDays}</span>
+                  </>
+                ) : (
+                  <>
+                    Day {currentStreak} <span className="text-slate-400 font-normal">of</span> {goalDays}-Day Stretch
+                  </>
+                )}
+              </span>
+              {isGoalAchieved ? (
+                <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm shadow-emerald-500/20">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>
+                    {currentStreak > goalDays
+                      ? `Goal Reached (+${currentStreak - goalDays} Buffer Days)`
+                      : 'Goal Achieved!'}
+                  </span>
+                </span>
+              ) : currentStreak === 0 ? (
+                <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                  Starting Today
+                </span>
+              ) : (
+                <span className="text-[10px] font-semibold text-amber-400/90 bg-amber-500/10 px-1.5 py-0.5 rounded">
+                  {goalDays - currentStreak}d remaining
+                </span>
+              )}
+            </div>
+
+            <button
+              onClick={() => setIsEditingGoal(!isEditingGoal)}
+              className="text-[11px] text-slate-400 hover:text-amber-300 transition-colors underline decoration-slate-600 underline-offset-2 flex items-center gap-1 shrink-0"
+              title="Change stretch goal days or sync"
+            >
+              <Target className="w-3 h-3 text-amber-400/80" />
+              <span>{isEditingGoal ? 'Close' : 'Goal: ' + goalDays + 'd'}</span>
+            </button>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="w-full bg-slate-950 rounded-full h-2 overflow-hidden p-0.5 border border-slate-800">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                isGoalAchieved
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-300 shadow-sm shadow-emerald-500/40'
+                  : 'bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400'
+              }`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          {/* Subtext info */}
+          <div className="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
+            <span>
+              {stretchInfo.firstActiveDate
+                ? `Started: ${stretchInfo.firstActiveDate}`
+                : currentStreak > 0
+                ? `Active Streak: ${currentStreak} days`
+                : 'Starting Today (Day 0)'}
+            </span>
+            <span>
+              {stretchInfo.totalDaysActive} Total Active Days • {progressPercent}% Progress
+            </span>
+          </div>
+
+          {/* Goal Selector Selector Drawer */}
+          {isEditingGoal && onUpdateStretchGoal && (
+            <div className="pt-2 border-t border-slate-800 space-y-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] text-slate-400 font-medium">Set stretch goal:</span>
+                {[7, 21, 40, 42, 45, 60, 90, 100].map(days => (
+                  <button
+                    key={days}
+                    onClick={() => {
+                      onUpdateStretchGoal(days);
+                      setIsEditingGoal(false);
+                    }}
+                    className={`text-[10px] px-2 py-0.5 rounded-md font-semibold transition-colors ${
+                      goalDays === days
+                        ? 'bg-amber-500 text-slate-950 font-bold'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {days}d {days === 40 ? '(Chilla)' : days === 42 ? '(40+2 buffer)' : ''}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-400 italic">
+                The routine will never stop after 40 days — you can continue reading as long as you like, and your buffer days are counted seamlessly.
+              </p>
+
+              {onUpdateStreakOffset && (
+                <div className="pt-2 border-t border-slate-800/80 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] text-slate-400 font-medium">Calibrate Day Count:</span>
+                    <button
+                      onClick={() => {
+                        onUpdateStreakOffset(0);
+                        setIsEditingGoal(false);
+                      }}
+                      className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded transition-all"
+                      title="Start fresh at Day 0 (Day 1 upon reciting today)"
+                    >
+                      Start Fresh (Day 0)
+                    </button>
+                    <button
+                      onClick={() => {
+                        onUpdateStreakOffset(40);
+                        setIsEditingGoal(false);
+                      }}
+                      className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded transition-all"
+                    >
+                      Set to Day 40
+                    </button>
+                    <button
+                      onClick={() => {
+                        onUpdateStreakOffset(42);
+                        setIsEditingGoal(false);
+                      }}
+                      className="text-[10px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-bold transition-all"
+                      title="Set streak to Day 42"
+                    >
+                      Set to Day 42 (40+2 buffer)
+                    </button>
+                  </div>
+                  <span className="text-[9.5px] text-slate-500 block">
+                    Each routine has its own separate tracker. Your prior routine (Ayat ul Kursi &amp; Surah Al-Mu&apos;minoon) is preserved at 42 days, while this routine starts fresh today.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Dhikr Step Selector with Left / Right Arrows */}
       <div className="flex items-center justify-between bg-slate-900/70 p-2 rounded-xl border border-slate-700/50 my-2">

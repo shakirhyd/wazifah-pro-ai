@@ -1,4 +1,4 @@
-import { Dhikr, Wazifah, WazifahSession, UserSettings, DailySummary } from '../types/wazifah';
+import { Dhikr, Wazifah, WazifahSession, UserSettings, DailySummary, WazifahStretchInfo } from '../types/wazifah';
 import { PRESET_DHIKRS, PRESET_WAZIFAHS } from '../data/presetDhikrsAndWazifahs';
 import {
   auth,
@@ -18,6 +18,8 @@ const KEYS = {
   SESSIONS_LOG: 'wazifah_sessions_log_v2',
   USER_SETTINGS: 'wazifah_user_settings_v2',
   SELECTED_WAZIFAH_ID: 'wazifah_selected_id_v2',
+  WAZIFAH_STRETCH_TARGETS: 'wazifah_stretch_targets_v1',
+  WAZIFAH_STRETCH_OFFSETS: 'wazifah_stretch_offsets_v1',
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -221,11 +223,18 @@ export function saveUserSettings(settings: UserSettings): void {
 
 // --- Selected Wazifah ID ---
 export function getSelectedWazifahId(): string {
-  if (typeof localStorage === 'undefined') return PRESET_WAZIFAHS[0].id;
+  const DEFAULT_ID = 'wazifah_post_maghrib';
+  if (typeof localStorage === 'undefined') return DEFAULT_ID;
   try {
-    return localStorage.getItem(KEYS.SELECTED_WAZIFAH_ID) || PRESET_WAZIFAHS[0].id;
+    const hasInitializedDefault = localStorage.getItem('wazifah_maghrib_default_set_v1');
+    if (!hasInitializedDefault) {
+      localStorage.setItem('wazifah_maghrib_default_set_v1', 'true');
+      localStorage.setItem(KEYS.SELECTED_WAZIFAH_ID, DEFAULT_ID);
+      return DEFAULT_ID;
+    }
+    return localStorage.getItem(KEYS.SELECTED_WAZIFAH_ID) || DEFAULT_ID;
   } catch {
-    return PRESET_WAZIFAHS[0].id;
+    return DEFAULT_ID;
   }
 }
 
@@ -424,6 +433,115 @@ export function getCurrentStreak(wazifahId?: string, wazifahTitle?: string): { c
   }
 
   return { currentStreak, longestStreak };
+}
+
+// --- Wazifah Stretch & Streak Tracking ---
+export function getWazifahStretchTarget(wazifahId: string, defaultGoal: number = 40): number {
+  if (typeof localStorage === 'undefined') return defaultGoal;
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_TARGETS);
+    if (!raw) return defaultGoal;
+    const targets = JSON.parse(raw);
+    return targets[wazifahId] ? Number(targets[wazifahId]) : defaultGoal;
+  } catch {
+    return defaultGoal;
+  }
+}
+
+export function setWazifahStretchTarget(wazifahId: string, targetDays: number): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_TARGETS);
+    const targets = raw ? JSON.parse(raw) : {};
+    targets[wazifahId] = targetDays;
+    localStorage.setItem(KEYS.WAZIFAH_STRETCH_TARGETS, JSON.stringify(targets));
+  } catch (e) {
+    console.error('Failed to save stretch target', e);
+  }
+}
+
+export function getWazifahStreakOffset(wazifahId: string): number {
+  if (typeof localStorage === 'undefined') return 0;
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_OFFSETS);
+    if (!raw) {
+      // Prior Wazifah: Ayat ul Kursi & Surah Al-Mu'minoon was completed for 42 days (40-day stretch + 2 buffer days)
+      if (wazifahId === 'wazifah_ayatul_kursi_muminoon') return 42;
+      return 0;
+    }
+    const offsets = JSON.parse(raw);
+    if (offsets[wazifahId] !== undefined) {
+      return Number(offsets[wazifahId]);
+    }
+    if (wazifahId === 'wazifah_ayatul_kursi_muminoon') return 42;
+    return 0;
+  } catch {
+    return wazifahId === 'wazifah_ayatul_kursi_muminoon' ? 42 : 0;
+  }
+}
+
+export function setWazifahStreakOffset(wazifahId: string, offsetDays: number): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_OFFSETS);
+    const offsets = raw ? JSON.parse(raw) : {};
+    offsets[wazifahId] = Math.max(0, offsetDays);
+    localStorage.setItem(KEYS.WAZIFAH_STRETCH_OFFSETS, JSON.stringify(offsets));
+  } catch (e) {
+    console.error('Failed to save streak offset', e);
+  }
+}
+
+export function getWazifahStretchInfo(
+  wazifahId?: string,
+  wazifahTitle?: string,
+  configuredGoalDays: number = 40
+): WazifahStretchInfo {
+  const goalDays = wazifahId ? getWazifahStretchTarget(wazifahId, configuredGoalDays) : configuredGoalDays;
+  let sessions = getSessionsLog();
+  if (wazifahId || wazifahTitle) {
+    const normTitle = (wazifahTitle || '').toLowerCase().trim();
+    sessions = sessions.filter(s => {
+      if (wazifahId && s.wazifahId === wazifahId) return true;
+      if (normTitle && s.wazifahTitle) {
+        const sTitle = s.wazifahTitle.toLowerCase().trim();
+        if (sTitle === normTitle || sTitle.includes(normTitle) || normTitle.includes(sTitle)) {
+          return true;
+        }
+      }
+      return false;
+    });
+  }
+
+  const streakResult = getCurrentStreak(wazifahId, wazifahTitle);
+  const offset = wazifahId ? getWazifahStreakOffset(wazifahId) : 0;
+
+  const uniqueDatesDesc = Array.from(
+    new Set(sessions.map(s => getLocalDateString(s.completedAt)).filter(Boolean))
+  ).sort().reverse();
+
+  const totalDaysActive = uniqueDatesDesc.length + offset;
+  const firstActiveDate = uniqueDatesDesc.length > 0 ? uniqueDatesDesc[uniqueDatesDesc.length - 1] : undefined;
+  const lastActiveDate = uniqueDatesDesc.length > 0 ? uniqueDatesDesc[0] : undefined;
+
+  const currentStreak = streakResult.currentStreak + offset;
+  const longestStreak = Math.max(streakResult.longestStreak + offset, currentStreak);
+  const percentComplete = goalDays > 0 ? Math.round((currentStreak / goalDays) * 100) : 0;
+  const isCompleted = currentStreak >= goalDays;
+
+  return {
+    wazifahId,
+    wazifahTitle,
+    currentStreak,
+    longestStreak,
+    totalDaysActive,
+    firstActiveDate,
+    lastActiveDate,
+    stretchGoalDays: goalDays,
+    percentComplete,
+    isCompleted,
+    allActiveDates: uniqueDatesDesc,
+  };
 }
 
 // --- Data Backup Export/Import ---

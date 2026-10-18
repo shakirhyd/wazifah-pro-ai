@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Wazifah } from '../types/wazifah';
-import { Search, Plus, Check, X, BookOpen, Layers, Trash2 } from 'lucide-react';
+import { Search, Plus, Check, X, BookOpen, Layers, Trash2, Flame } from 'lucide-react';
+import { getWazifahStretchInfo } from '../utils/storage';
 
 interface WazifahSelectorModalProps {
   isOpen: boolean;
@@ -119,23 +120,46 @@ export const WazifahSelectorModal: React.FC<WazifahSelectorModalProps> = ({
                   }`}
                 >
                   <div className="space-y-1.5 flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-100">{w.title}</h3>
-                      <span className="text-[10px] bg-slate-900 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700 font-mono">
-                        Target: {totalTarget}
-                      </span>
-                      {isMultiStep && (
-                        <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded-md flex items-center gap-1">
-                          <Layers className="w-3 h-3" />
-                          <span>{steps.length} Combined Dhikrs</span>
-                        </span>
-                      )}
-                      {w.isCustom && (
-                        <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md">
-                          Custom
-                        </span>
-                      )}
-                    </div>
+                    {(() => {
+                      const stretch = getWazifahStretchInfo(w.id, w.title, w.stretchGoalDays || 40);
+                      return (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-bold text-slate-100">{w.title}</h3>
+                          <span className="text-[10px] bg-slate-900 text-slate-300 px-2 py-0.5 rounded-md border border-slate-700 font-mono">
+                            Target: {totalTarget}
+                          </span>
+                          {stretch.currentStreak > 0 ? (
+                            <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md flex items-center gap-1 font-semibold">
+                              <Flame className="w-3 h-3 text-amber-400 fill-amber-400/20" />
+                              <span>
+                                {stretch.currentStreak}d streak ({stretch.currentStreak}/{stretch.stretchGoalDays}d
+                                {stretch.currentStreak > stretch.stretchGoalDays
+                                  ? ` • +${stretch.currentStreak - stretch.stretchGoalDays} buffer`
+                                  : stretch.isCompleted
+                                  ? ' • Complete'
+                                  : ''}
+                                )
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[10px] bg-slate-900/90 text-slate-400 border border-slate-700/60 px-1.5 py-0.5 rounded-md">
+                              {stretch.stretchGoalDays}d stretch goal
+                            </span>
+                          )}
+                          {isMultiStep && (
+                            <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded-md flex items-center gap-1">
+                              <Layers className="w-3 h-3" />
+                              <span>{steps.length} Dhikrs</span>
+                            </span>
+                          )}
+                          {w.isCustom && (
+                            <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md">
+                              Custom
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Step previews */}
                     {isMultiStep ? (

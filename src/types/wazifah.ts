@@ -1,4 +1,4 @@
-export type DhikrCategory = 'Praise' | 'Forgiveness' | 'Protection' | 'Relief & Hajat' | 'Salawat' | 'Custom';
+export type DhikrCategory = 'Daily' | 'Praise' | 'Forgiveness' | 'Protection' | 'Relief & Hajat' | 'Salawat' | 'Custom';
 export type WazifahCategory = 'Daily' | 'Protection' | 'Forgiveness' | 'Relief & Hajat' | 'Praise' | 'Custom Routine';
 
 export interface Dhikr {
@@ -32,6 +32,21 @@ export interface Wazifah {
   category: WazifahCategory | string;
   steps: WazifahStep[];
   isCustom?: boolean;
+  stretchGoalDays?: number;
+}
+
+export interface WazifahStretchInfo {
+  wazifahId?: string;
+  wazifahTitle?: string;
+  currentStreak: number;
+  longestStreak: number;
+  totalDaysActive: number;
+  firstActiveDate?: string;
+  lastActiveDate?: string;
+  stretchGoalDays: number;
+  percentComplete: number;
+  isCompleted: boolean;
+  allActiveDates: string[];
 }
 
 export interface DhikrStepDetail {
