@@ -1,32 +1,190 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper functions
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
     function isSignedIn() {
       return request.auth != null;
     }
-    
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // User profile document
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['id', 'email']) &&
+        data.keys().hasOnly(['id', 'email', 'displayName', 'createdAt']) &&
+        isValidId(data.id) &&
+        data.id == userId &&
+        data.email is string && data.email.size() <= 320 &&
+        isValidOptionalString(data, 'displayName', 120) &&
+        isValidOptionalString(data, 'createdAt', 64);
+    }
+
+    function isValidCustomWazifah(data, userId, wazifahId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'steps']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'description', 'category', 'steps', 'isCustom', 'stretchGoalDays', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == wazifahId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        isValidOptionalString(data, 'description', 2000) &&
+        isValidOptionalString(data, 'category', 100) &&
+        data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 50 &&
+        data.steps[0] is map &&
+        isValidOptionalBool(data, 'isCustom') &&
+        isValidOptionalNumber(data, 'stretchGoalDays', 1, 3650) &&
+        isValidOptionalString(data, 'createdAt', 64) &&
+        isValidOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidSession(data, userId, sessionId) {
+      return data.keys().hasAll(['id', 'userId', 'wazifahId', 'wazifahTitle', 'count', 'durationSeconds', 'completedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'wazifahId', 'wazifahTitle', 'stepsSummary', 'count', 'targetCount', 'durationSeconds', 'startedAt', 'completedAt', 'speedCountPerMin', 'dhikrDetails']) &&
+        isValidId(data.id) &&
+        data.id == sessionId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.wazifahId is string && data.wazifahId.size() >= 1 && data.wazifahId.size() <= 128 &&
+        data.wazifahTitle is string && data.wazifahTitle.size() >= 1 && data.wazifahTitle.size() <= 200 &&
+        isValidOptionalString(data, 'stepsSummary', 2000) &&
+        (data.count is int || data.count is float) && data.count >= 0 && data.count <= 10000000 &&
+        isValidOptionalNumber(data, 'targetCount', 0, 10000000) &&
+        (data.durationSeconds is int || data.durationSeconds is float) && data.durationSeconds >= 0 && data.durationSeconds <= 864000 &&
+        isValidOptionalString(data, 'startedAt', 64) &&
+        data.completedAt is string && data.completedAt.size() >= 1 && data.completedAt.size() <= 64 &&
+        isValidOptionalNumber(data, 'speedCountPerMin', 0, 100000) &&
+        (!('dhikrDetails' in data) || (data.dhikrDetails is list && data.dhikrDetails.size() <= 50 && (data.dhikrDetails.size() == 0 || data.dhikrDetails[0] is map)));
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['userId']) &&
+        data.keys().hasOnly(['userId', 'soundEnabled', 'vibrationEnabled', 'soundVolume', 'soundType', 'theme', 'dailyTargetCount', 'speedUnit', 'tapAnywhere', 'showArabic', 'showTransliteration', 'showTranslation', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        isValidOptionalBool(data, 'soundEnabled') &&
+        isValidOptionalBool(data, 'vibrationEnabled') &&
+        isValidOptionalNumber(data, 'soundVolume', 0, 1) &&
+        (!('soundType' in data) || (data.soundType is string && data.soundType in ['bead', 'click', 'bell'])) &&
+        (!('theme' in data) || (data.theme is string && data.theme in ['dark', 'emerald', 'amber'])) &&
+        isValidOptionalNumber(data, 'dailyTargetCount', 1, 1000000) &&
+        (!('speedUnit' in data) || (data.speedUnit is string && data.speedUnit in ['cpm', 'sec_per_count'])) &&
+        isValidOptionalBool(data, 'tapAnywhere') &&
+        isValidOptionalBool(data, 'showArabic') &&
+        isValidOptionalBool(data, 'showTransliteration') &&
+        isValidOptionalBool(data, 'showTranslation') &&
+        isValidOptionalString(data, 'updatedAt', 64);
+    }
+
+    function isValidStretchData(data, userId) {
+      return data.keys().hasAll(['userId']) &&
+        data.keys().hasOnly(['userId', 'stretchTargets', 'stretchOffsets', 'selectedWazifahId', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        (!('stretchTargets' in data) || (data.stretchTargets is map && data.stretchTargets.size() <= 200)) &&
+        (!('stretchOffsets' in data) || (data.stretchOffsets is map && data.stretchOffsets.size() <= 200)) &&
+        isValidOptionalString(data, 'selectedWazifahId', 128) &&
+        isValidOptionalString(data, 'updatedAt', 64);
+    }
+
+    // --- Collection Rules ---
+
+    // User profile document (PII strictly restricted to owner)
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUser(incoming(), userId) &&
+        incoming().id == existing().id && (
+          (!('createdAt' in existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'createdAt'])) ||
+          (('createdAt' in existing()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName']))
+        );
+      allow delete: if false;
 
       // Custom Wazifahs subcollection
       match /customWazifahs/{wazifahId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(wazifahId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(wazifahId) &&
+          isValidCustomWazifah(incoming(), userId, wazifahId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(wazifahId) &&
+          isValidCustomWazifah(incoming(), userId, wazifahId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'steps', 'isCustom', 'stretchGoalDays', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(wazifahId);
       }
 
       // Practice sessions and metrics log subcollection
       match /sessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(sessionId) &&
+          isValidSession(incoming(), userId, sessionId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(sessionId) &&
+          isValidSession(incoming(), userId, sessionId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['wazifahTitle', 'stepsSummary', 'count', 'targetCount', 'durationSeconds', 'startedAt', 'completedAt', 'speedCountPerMin', 'dhikrDetails']);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
       }
 
-      // Settings subcollection
-      match /settings/{settingsId} {
-        allow read, write: if isOwner(userId);
+      // Settings: Preferences document
+      match /settings/preferences {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(userId) &&
+          isValidPreferences(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(userId) &&
+          isValidPreferences(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['soundEnabled', 'vibrationEnabled', 'soundVolume', 'soundType', 'theme', 'dailyTargetCount', 'speedUnit', 'tapAnywhere', 'showArabic', 'showTransliteration', 'showTranslation', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+
+      // Settings: Stretch & Streak Calibration document
+      match /settings/stretch_data {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(userId) &&
+          isValidStretchData(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(userId) &&
+          isValidStretchData(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stretchTargets', 'stretchOffsets', 'selectedWazifahId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId);
       }
     }
   }

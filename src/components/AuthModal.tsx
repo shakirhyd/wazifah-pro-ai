@@ -110,7 +110,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
     setIsSubmitting(true);
     try {
       await syncNow();
-      setSuccessMsg('Custom Wazifahs and metrics synced successfully!');
+      setSuccessMsg('Streaks, Wazifahs, and metrics synced successfully!');
       setTimeout(() => setSuccessMsg(null), 3000);
     } catch (err: any) {
       setErrorMsg('Sync failed. Check your internet connection.');
@@ -183,6 +183,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               </div>
 
               <div className="bg-slate-950/40 p-3.5 rounded-xl border border-slate-800 text-xs space-y-2">
+                <div className="flex items-center justify-between text-slate-300">
+                  <span>Daily Streak & Stretch:</span>
+                  <span className="font-bold text-amber-300">Synced Across Devices</span>
+                </div>
                 <div className="flex items-center justify-between text-slate-300">
                   <span>Custom Wazifahs:</span>
                   <span className="font-bold text-amber-300">Auto-Synced</span>

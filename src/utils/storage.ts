@@ -8,6 +8,7 @@ import {
   deleteUserSessionCloud,
   clearAllUserSessionsCloud,
   saveUserSettingsCloud,
+  saveUserStretchDataCloud,
 } from '../lib/firebase';
 
 const KEYS = {
@@ -142,7 +143,7 @@ export function saveCustomWazifahs(wazifahs: Wazifah[]): void {
     if (auth.currentUser) {
       const uid = auth.currentUser.uid;
       wazifahs.forEach(w => {
-        saveUserCustomWazifahCloud(uid, w);
+        saveUserCustomWazifahCloud(uid, w).catch(() => {});
       });
     }
   } catch (e) {
@@ -187,7 +188,7 @@ export function deleteWazifah(wazifahId: string): void {
   if (filteredCustom.length !== custom.length) {
     saveCustomWazifahs(filteredCustom);
     if (auth.currentUser) {
-      deleteUserCustomWazifahCloud(auth.currentUser.uid, wazifahId);
+      deleteUserCustomWazifahCloud(auth.currentUser.uid, wazifahId).catch(() => {});
     }
   } else {
     // If preset or single wazifah, record in deleted list
@@ -214,7 +215,7 @@ export function saveUserSettings(settings: UserSettings): void {
   try {
     localStorage.setItem(KEYS.USER_SETTINGS, JSON.stringify(settings));
     if (auth.currentUser) {
-      saveUserSettingsCloud(auth.currentUser.uid, settings);
+      saveUserSettingsCloud(auth.currentUser.uid, settings).catch(() => {});
     }
   } catch (e) {
     console.error('Failed to save user settings', e);
@@ -265,7 +266,7 @@ export function saveSessionLog(session: WazifahSession): void {
     const updated = [session, ...current];
     localStorage.setItem(KEYS.SESSIONS_LOG, JSON.stringify(updated));
     if (auth.currentUser) {
-      saveUserSessionCloud(auth.currentUser.uid, session);
+      saveUserSessionCloud(auth.currentUser.uid, session).catch(() => {});
     }
   } catch (e) {
     console.error('Failed to save session log', e);
@@ -279,7 +280,7 @@ export function deleteSessionLog(sessionId: string): void {
     const updated = current.filter(s => s.id !== sessionId);
     localStorage.setItem(KEYS.SESSIONS_LOG, JSON.stringify(updated));
     if (auth.currentUser) {
-      deleteUserSessionCloud(auth.currentUser.uid, sessionId);
+      deleteUserSessionCloud(auth.currentUser.uid, sessionId).catch(() => {});
     }
   } catch (e) {
     console.error('Failed to delete session log', e);
@@ -291,7 +292,7 @@ export function clearAllSessionsLog(): void {
   try {
     localStorage.removeItem(KEYS.SESSIONS_LOG);
     if (auth.currentUser) {
-      clearAllUserSessionsCloud(auth.currentUser.uid);
+      clearAllUserSessionsCloud(auth.currentUser.uid).catch(() => {});
     }
   } catch (e) {
     console.error('Failed to clear sessions log', e);
@@ -448,6 +449,44 @@ export function getWazifahStretchTarget(wazifahId: string, defaultGoal: number =
   }
 }
 
+export function getAllStretchTargets(): Record<string, number> {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_TARGETS);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveAllStretchTargets(targets: Record<string, number>): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(KEYS.WAZIFAH_STRETCH_TARGETS, JSON.stringify(targets));
+  } catch (e) {
+    console.error('Failed to save all stretch targets', e);
+  }
+}
+
+export function getAllStretchOffsets(): Record<string, number> {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(KEYS.WAZIFAH_STRETCH_OFFSETS);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveAllStretchOffsets(offsets: Record<string, number>): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(KEYS.WAZIFAH_STRETCH_OFFSETS, JSON.stringify(offsets));
+  } catch (e) {
+    console.error('Failed to save all stretch offsets', e);
+  }
+}
+
 export function setWazifahStretchTarget(wazifahId: string, targetDays: number): void {
   if (typeof localStorage === 'undefined') return;
   try {
@@ -455,6 +494,11 @@ export function setWazifahStretchTarget(wazifahId: string, targetDays: number): 
     const targets = raw ? JSON.parse(raw) : {};
     targets[wazifahId] = targetDays;
     localStorage.setItem(KEYS.WAZIFAH_STRETCH_TARGETS, JSON.stringify(targets));
+    if (auth.currentUser) {
+      saveUserStretchDataCloud(auth.currentUser.uid, {
+        stretchTargets: targets,
+      }).catch(() => {});
+    }
   } catch (e) {
     console.error('Failed to save stretch target', e);
   }
@@ -487,6 +531,11 @@ export function setWazifahStreakOffset(wazifahId: string, offsetDays: number): v
     const offsets = raw ? JSON.parse(raw) : {};
     offsets[wazifahId] = Math.max(0, offsetDays);
     localStorage.setItem(KEYS.WAZIFAH_STRETCH_OFFSETS, JSON.stringify(offsets));
+    if (auth.currentUser) {
+      saveUserStretchDataCloud(auth.currentUser.uid, {
+        stretchOffsets: offsets,
+      }).catch(() => {});
+    }
   } catch (e) {
     console.error('Failed to save streak offset', e);
   }
@@ -553,6 +602,8 @@ export function exportUserDataJSON(): string {
     sessionsLog: getSessionsLog(),
     settings: getUserSettings(),
     selectedWazifahId: getSelectedWazifahId(),
+    stretchTargets: getAllStretchTargets(),
+    stretchOffsets: getAllStretchOffsets(),
   };
   return JSON.stringify(data, null, 2);
 }
@@ -564,6 +615,8 @@ export function importUserDataJSON(jsonStr: string): boolean {
     if (parsed.sessionsLog) localStorage.setItem(KEYS.SESSIONS_LOG, JSON.stringify(parsed.sessionsLog));
     if (parsed.settings) saveUserSettings(parsed.settings);
     if (parsed.selectedWazifahId) saveSelectedWazifahId(parsed.selectedWazifahId);
+    if (parsed.stretchTargets) saveAllStretchTargets(parsed.stretchTargets);
+    if (parsed.stretchOffsets) saveAllStretchOffsets(parsed.stretchOffsets);
     return true;
   } catch (e) {
     console.error('Failed to import data', e);

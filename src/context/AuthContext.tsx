@@ -13,6 +13,8 @@ import {
   saveUserSessionCloud,
   fetchUserSettingsCloud,
   saveUserSettingsCloud,
+  fetchUserStretchDataCloud,
+  saveUserStretchDataCloud,
 } from '../lib/firebase';
 import {
   getCustomWazifahs,
@@ -20,6 +22,10 @@ import {
   getSessionsLog,
   getUserSettings,
   saveUserSettings,
+  getAllStretchTargets,
+  saveAllStretchTargets,
+  getAllStretchOffsets,
+  saveAllStretchOffsets,
 } from '../utils/storage';
 
 export type SyncState = 'synced' | 'syncing' | 'offline' | 'guest' | 'error';
@@ -96,6 +102,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode; onDataSynced?: 
         const localSettings = getUserSettings();
         await saveUserSettingsCloud(user.uid, localSettings);
       }
+
+      // 4. Sync Stretch Targets & Streak Offsets (so 40/42-day stretches show immediately on new devices)
+      const cloudStretch = await fetchUserStretchDataCloud(user.uid);
+      const localTargets = getAllStretchTargets();
+      const localOffsets = getAllStretchOffsets();
+
+      const mergedTargets = { ...(cloudStretch?.stretchTargets || {}), ...localTargets };
+      const mergedOffsets = { ...(cloudStretch?.stretchOffsets || {}), ...localOffsets };
+
+      saveAllStretchTargets(mergedTargets);
+      saveAllStretchOffsets(mergedOffsets);
+
+      await saveUserStretchDataCloud(user.uid, {
+        stretchTargets: mergedTargets,
+        stretchOffsets: mergedOffsets,
+      });
 
       setSyncState('synced');
       if (onDataSynced) {

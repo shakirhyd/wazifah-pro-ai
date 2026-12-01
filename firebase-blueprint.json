@@ -5,10 +5,10 @@
       "description": "User profile document",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique user ID matching auth.uid" },
-        "email": { "type": "string", "description": "User email address" },
-        "displayName": { "type": "string", "description": "User display name" },
-        "createdAt": { "type": "string", "description": "ISO timestamp account created" }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Unique user ID matching auth.uid" },
+        "email": { "type": "string", "maxLength": 320, "description": "User email address" },
+        "displayName": { "type": "string", "maxLength": 120, "description": "User display name" },
+        "createdAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp account created" }
       },
       "required": ["id", "email"]
     },
@@ -17,15 +17,16 @@
       "description": "A custom user-defined Wazifah routine",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique Wazifah ID" },
-        "userId": { "type": "string", "description": "Owner user ID" },
-        "title": { "type": "string", "description": "Title of the Wazifah" },
-        "description": { "type": "string", "description": "Description of the routine" },
-        "category": { "type": "string", "description": "Category name" },
-        "steps": { "type": "array", "description": "Ordered steps for the routine" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Unique Wazifah ID" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Owner user ID" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Title of the Wazifah" },
+        "description": { "type": "string", "maxLength": 2000, "description": "Description of the routine" },
+        "category": { "type": "string", "maxLength": 100, "description": "Category name" },
+        "steps": { "type": "array", "description": "Ordered steps for the routine (max 50)" },
         "isCustom": { "type": "boolean", "description": "Indicates custom routine" },
-        "createdAt": { "type": "string", "description": "ISO timestamp created" },
-        "updatedAt": { "type": "string", "description": "ISO timestamp updated" }
+        "stretchGoalDays": { "type": "number", "description": "Stretch goal duration in days" },
+        "createdAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp created" },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp updated" }
       },
       "required": ["id", "userId", "title", "steps"]
     },
@@ -34,18 +35,18 @@
       "description": "Completed Wazifah or Tasbeeh practice session metrics",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "Unique session ID" },
-        "userId": { "type": "string", "description": "Owner user ID" },
-        "wazifahId": { "type": "string", "description": "ID of practiced Wazifah" },
-        "wazifahTitle": { "type": "string", "description": "Title of Wazifah" },
-        "stepsSummary": { "type": "string", "description": "Summary of steps" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Unique session ID" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Owner user ID" },
+        "wazifahId": { "type": "string", "maxLength": 128, "description": "ID of practiced Wazifah" },
+        "wazifahTitle": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Title of Wazifah" },
+        "stepsSummary": { "type": "string", "maxLength": 2000, "description": "Summary of steps" },
         "count": { "type": "number", "description": "Total count recorded" },
         "targetCount": { "type": "number", "description": "Total target count" },
         "durationSeconds": { "type": "number", "description": "Total duration in seconds" },
-        "startedAt": { "type": "string", "description": "ISO timestamp session started" },
-        "completedAt": { "type": "string", "description": "ISO timestamp session completed" },
+        "startedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp session started" },
+        "completedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp session completed" },
         "speedCountPerMin": { "type": "number", "description": "Pace in counts/minute" },
-        "dhikrDetails": { "type": "array", "description": "Per-dhikr breakdown" }
+        "dhikrDetails": { "type": "array", "description": "Per-dhikr breakdown (max 50)" }
       },
       "required": ["id", "userId", "wazifahId", "wazifahTitle", "count", "durationSeconds", "completedAt"]
     },
@@ -54,18 +55,31 @@
       "description": "User preferences and audio/haptic settings",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "description": "Owner user ID" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Owner user ID" },
         "soundEnabled": { "type": "boolean", "description": "Audio sound enabled" },
         "vibrationEnabled": { "type": "boolean", "description": "Vibration enabled" },
-        "soundVolume": { "type": "number", "description": "Volume level" },
-        "soundType": { "type": "string", "description": "Sound bead/click/bell" },
-        "theme": { "type": "string", "description": "Theme choice" },
+        "soundVolume": { "type": "number", "description": "Volume level (0.0 to 1.0)" },
+        "soundType": { "type": "string", "enum": ["bead", "click", "bell"], "description": "Sound bead/click/bell" },
+        "theme": { "type": "string", "enum": ["dark", "emerald", "amber"], "description": "Theme choice" },
         "dailyTargetCount": { "type": "number", "description": "Daily recitation target" },
-        "speedUnit": { "type": "string", "description": "Speed display unit" },
+        "speedUnit": { "type": "string", "enum": ["cpm", "sec_per_count"], "description": "Speed display unit" },
         "tapAnywhere": { "type": "boolean", "description": "Tap anywhere setting" },
         "showArabic": { "type": "boolean", "description": "Display Arabic" },
         "showTransliteration": { "type": "boolean", "description": "Display transliteration" },
         "showTranslation": { "type": "boolean", "description": "Display translation" }
+      },
+      "required": ["userId"]
+    },
+    "StretchData": {
+      "title": "StretchData",
+      "description": "User routine stretch targets, streak day offsets, and selected routine",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Owner user ID" },
+        "stretchTargets": { "type": "object", "description": "Map of wazifahId to stretch goal days" },
+        "stretchOffsets": { "type": "object", "description": "Map of wazifahId to streak offset days" },
+        "selectedWazifahId": { "type": "string", "maxLength": 128, "description": "Currently selected Wazifah ID" },
+        "updatedAt": { "type": "string", "maxLength": 64, "description": "ISO timestamp last updated" }
       },
       "required": ["userId"]
     }
@@ -73,7 +87,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
-      "description": "User profile document"
+      "description": "User profile document (PII strictly owner-only)"
     },
     "/users/{userId}/customWazifahs/{wazifahId}": {
       "schema": { "$ref": "#/entities/CustomWazifah" },
@@ -83,9 +97,13 @@
       "schema": { "$ref": "#/entities/Session" },
       "description": "User completed sessions and metrics log"
     },
-    "/users/{userId}/settings/{settingsId}": {
+    "/users/{userId}/settings/preferences": {
       "schema": { "$ref": "#/entities/Settings" },
       "description": "User saved application settings and preferences"
+    },
+    "/users/{userId}/settings/stretch_data": {
+      "schema": { "$ref": "#/entities/StretchData" },
+      "description": "User routine stretch targets and streak calibration offsets"
     }
   }
 }
